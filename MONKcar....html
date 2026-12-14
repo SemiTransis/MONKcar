@@ -1,0 +1,185 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no"><title>monkcar • Sunset Run</title>
+<style>
+*{box-sizing:border-box;user-select:none;touch-action:none}body{margin:0;background:#201038;color:#fff7df;font:bold 14px monospace;overflow:hidden}canvas{width:100%;height:100%;position:absolute;image-rendering:pixelated}button{cursor:pointer;color:inherit;font:inherit;border:0;background:none}button:hover{filter:brightness(1.14)}header,footer,#hud,#drive{position:absolute;left:4%;right:4%;display:flex;align-items:center;justify-content:space-between}header{top:4%;letter-spacing:2px;font-size:12px}header button,#drive button{background:#210f40aa;border:1px solid #fff5;border-radius:10px;width:44px;height:44px;margin-left:6px}svg{vertical-align:middle}#title,#message,#go{position:absolute;width:100%;text-align:center}#title{top:12%}h1{font:1000 min(17vw,13vh)/1 Arial,sans-serif;letter-spacing:-.045em;transform:skew(-13deg) scaleX(1.12);margin:0;text-shadow:0 .045em #ff5065,0 .095em #471446; -webkit-text-stroke:.025em}#tag{margin-top:2.4vh;letter-spacing:.3em;font-size:clamp(10px,1.5vh,16px);text-shadow:1px 2px #521359}#go{bottom:8.5%}#start{background:#ffdf62;color:#291333;border-radius:9px;box-shadow:0 5px #f47b43,0 9px #260e32;padding:0 36px;height:clamp(40px,6.8vh,64px);font:bold italic 18px Arial;letter-spacing:1px}#start:active{transform:translateY(4px)}footer{justify-content:center;bottom:2%;gap:20px;font-size:11px;letter-spacing:1px}kbd{border:1px solid #fff7;padding:2px 5px;border-radius:4px}#hud{top:14%;font-size:clamp(16px,3vw,32px);text-shadow:2px 2px #341439}small{font-size:10px;letter-spacing:1px;display:block}#message{top:27%;font:bold italic min(10vw,10vh) Arial;text-shadow:3px 4px #a82a56}#drive{bottom:3%;gap:clamp(4px,1vw,14px);pointer-events:none}
+#drive button{pointer-events:auto;position:relative;flex:1;max-width:110px;margin:0;min-width:0;padding:0;height:clamp(48px,10vh,84px);font:bold clamp(11px,2vw,17px) Arial;background:#23143bed;border:1px solid #ffffff80;box-shadow:0 4px #110c20;overflow:hidden;-webkit-touch-callout:none}
+#drive button:nth-child(2){margin-right:auto}
+#drive button:nth-child(3){color:#ff9d99}
+#drive button:nth-child(4){background:#ffde60;color:#2c123d}
+#drive button:nth-child(5){color:#7fffea;border-color:#7fffea}
+#drive button.on{transform:translateY(3px);background:#b6336f;color:white;box-shadow:0 1px #120e23}
+#drive small{margin-top:4px;font: bold 10px monospace}
+#charge{position:absolute;bottom:0;left:0;height:4px;background:#64fce7;width:100%}
+@media(max-width:600px){#drive{left:2%;right:2%}#drive button:nth-child(2){margin-right:2vw}}
+body :is([hidden]){display:none!important}#line{position:absolute;top:2%;left:4%;width:92%;height:3px;background:#fff3}#bar{height:100%;background:#ffe35e}#best{white-space:nowrap}#reset{font-size:24px}#pause{font:bold 18px Arial}@media(max-width:600px){header{font-size:10px}#title{top:17%}footer{gap:8px;font-size:9px}}@media(max-height:500px){footer{display:none}#go{bottom:4%}header{top:2%}#title{top:15%}header button{height:32px;width:32px}}
+</style>
+<canvas id=c></canvas>
+<header><span id=best></span><div><button id=reset aria-label="Restart" hidden>↻</button><button id=pause hidden aria-label="Pause">Ⅱ</button><button id=sound aria-label="Toggle sound"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9H7L13 4V20L7 15H3Z"/><path id=wave d="M16 9L22 15M22 9L16 15"/></svg></button></div></header>
+<div id=title><h1>monkcar</h1><div id=tag>6 KM &nbsp; / &nbsp; SUNSET RUN</div></div>
+<div id=hud hidden><span><small>TIME</small><b id=time></b></span><span><small>DISTANCE</small><b id=km></b></span><span><small>KM/H</small><b id=speed></b></span></div>
+<div id=line hidden><div id=bar></div></div><div id=message></div>
+<div id=go><button id=start>START RUN &nbsp;▶︎</button></div>
+<footer id=tips><span><kbd>←</kbd> <kbd>→</kbd> STEER</span><span><kbd>↓</kbd> BRAKE</span><span><kbd>P</kbd> PAUSE</span></footer>
+<div id=drive hidden>
+<button data-k="a" aria-label="Left">← LEFT<small>A</small></button>
+<button data-k="d" aria-label="Right">RIGHT →<small>D</small></button>
+<button data-k="s" aria-label="Brake">BRAKE<small>↓ / S</small></button>
+<button data-k="w" aria-label="Gas">GAS<small>↑ / W</small></button>
+<button data-k="b" aria-label="Boost">BOOST<small id=wait>SPACE</small><i id=charge></i></button>
+</div>
+<script>
+const $=id=>document.getElementById(id),ctx=$('c').getContext('2d'),bg=document.createElement('canvas')
+let g,W,H,h,F,C,unit,mode='ready',dist=0,v=0,x=0,steer=0,t=0,boost=0,hit=0,keys={},record=0,ac,osc,gain,muted=true
+try{record=+localStorage.monkcar||0}catch{}
+function clock(n){return Math.floor(n/60)+':'+(n%60).toFixed(2).padStart(5,'0')}
+function score(){$('best').textContent='★  BEST  '+(record?clock(record):'–:––.––')}score()
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function poly(c,...p){g.fillStyle=c;g.beginPath();for(let i=0;i<p.length;i+=2)g.lineTo(Math.round(p[i]),Math.round(p[i+1]));g.closePath();g.fill()}
+function grad(a,b,...colors){let r=g.createLinearGradient(0,a,0,b);colors.forEach((c,i)=>r.addColorStop(i/(colors.length-1),c));return r}
+function resize(){
+H=450; W=Math.round(H*innerWidth/innerHeight);C=W/2;h=218;F=Math.min(390,W*.91);unit=F/390
+bg.width=$('c').width=W; bg.height=$('c').height=H;g=bg.getContext('2d')
+rect(0,0,W,h,grad(0,h,'#1b1043','#522273','#bc4389','#ff795e','#ffcb72'))
+let seed=12,r=()=>((seed=seed*16807%2147483647)/2147483647)
+for(let i=0;i<W*.36;i++){let a=r()*W,b=r()*120;rect(a,b,1,1,'#ffe8c999');if(r()<.06){rect(a-1,b,3,1,'#fff9');rect(a,b-1,1,3,'#fff9')}}
+let R=48,sy=181;let sun=grad(132,219,'#fffac3','#ffdc68','#ff6d5a')
+for(let j=-R;j<R;j++){let l=Math.sqrt(R*R-j*j);if(j<0||j%7>j/13)rect(C-l,sy+j,l*2,1,sun)}
+for(let i=0;i<50;i++){let a=r()*W,b=125+r()*75;rect(a,b,r()*60,1,'#ffdb9744');rect(a+10,b-2,r()*24,2,'#ffbc9233')}
+for(let k=0;k<3;k++)for(let side of [-1,1]){
+let y=221;for(let i=0;i<C+25;i+=8){let n=221-Math.min(1,i/150)*(44-k*9+18*Math.sin(i/32+k*4)+r()*21)+k*4
+poly(['#be4d76','#75356d','#371d55'][k],C+side*i,y,C+side*(i+8),n,C+side*(i+8),222,C+side*i,222);y=n}}
+rect(0,h,W,H-h,grad(h,H,'#ff926c','#a04483','#422260','#241745'))
+for(let i=0;i<W*2;i++){let b=r()**2*180;rect(r()*W,h+b,r()*32,1+b*.008,r()<.5?'#ffba883f':'#36194844')}
+g=ctx}
+onresize=resize;resize()
+function palm(a,b,l){
+let ink='#211335',z=a+l*.07
+poly(ink,a-l*.05,b,a+l*.05,b,z+l*.008,b-l,z-l*.028,b-l)
+for(let i=0;i<10;i++){
+let side=i%2?1:-1,L=l*(.52-.054*Math.floor(i/2)),Y=b-l
+for(let j=0;j<16;j++){
+let u=j/16,dx=side*L*u,dy=l*(u*u*.43-u*(.23+i*.075))
+rect(z+dx,Y+dy,side*L*.085,l*(.025+.09*Math.sin(u*3.14)*(j%3?.95:.48)),ink)
+}}
+}
+function road(s){return 22*Math.sin(s/116)+15*Math.sin(s/77)-12*Math.sin(s/180)}
+function slope(s){return (road(s+1)-road(s-1))/2}
+function pad(s){return (Math.floor(s/200)%3-1)*2.6}
+function scene(){
+g.drawImage(bg,0,0)
+let prev,base=road(dist),dir=slope(dist),objects=[]
+for(let y=h+1;y<=H;y++){
+let scale=(y-h)/2.4*unit,d=F/scale-4,s=dist+d,a=C+(road(s)-base-dir*d-x)*scale
+function strip(l,r,col){rect(a+l*scale,y,(r-l)*scale+1,1,col)}
+strip(-5.9,5.9,'#19132f');strip(-5.55,5.55,Math.floor(s/4)%2?'#ff5466':'#ffe6aa');strip(-5.05,5.05,'#392952');strip(-4.76,4.76,'#292140')
+strip(-4.6,4.6,Math.floor(s/6)%2?'#302543':'#322745')
+for(let side of [-1,1]){
+let b=a+side*5.85*scale
+rect(b-.13*scale,y-.52*scale,.26*scale+1,2,'#ff9169')
+if(s%8<4)strip(side*1.58-.06,side*1.58+.06,'#f0b4bc')
+}
+if(s%200>100&&s%200<113&&s<6000){let m=pad(s);strip(m-1.05,m+1.05,'#119ba7');let w=(s%2)/2;strip(m-w-.17,m-w+.17,'#92fff1');strip(m+w-.17,m+w+.17,'#92fff1')}
+if(s>=6000&&s<6004)for(let i=-5;i<5;i++)strip(i,i+1,(i+Math.floor(s))%2?'#fff':'#151222')
+if(prev&&Math.floor(prev/8)!=Math.floor(s/8))objects.push([a,y,scale,Math.ceil(s/8)])
+prev=s
+}
+for(let [a,y,q,i] of objects)for(let side of [-1,1]){
+let b=a+side*5.73*q
+rect(b-.09*q,y-1.08*q,.18*q+1,1.08*q,'#1e1537');rect(b-.105*q,y-1.12*q,.21*q+1,.32*q+1,'#ffda80')
+if(i%4===1&&q>1)palm(a+side*7.3*q,y,4.55*q)
+if(i%125===0&&i<=750){rect(b-.12*q,y-5*q,.24*q+1,5*q,'#180f32');rect(a-6*q,y-5*q,12*q,1.35*q,'#241331');g.fillStyle='#ffdf75';g.font='bold '+Math.max(1,q*.97)+'px monospace';g.textAlign='center';g.fillText(i===750?'FINISH':i/125+' KM',a,y-4*q)}
+}
+car()
+}
+function car(){
+let u=Math.min(2.45,W/107),Y=332
+g.save();g.translate(C,Y);g.scale(u,u);g.rotate(steer*.034)
+let dark='#110f23',red='#fa3455'
+rect(-39,9,78,6,'#160e2a99');rect(-33,1,11,12,dark);rect(22,1,11,12,dark)
+if(boost>0)for(let a of [-22,22])rect(a-3,9,6,20,grad(9,29,'#afffff','#08fff000'))
+poly(dark,-35,9,-36,-6,-30,-10,-21,-21,21,-21,30,-10,36,-6,35,9)
+poly(red,-35,-5,-29,-9,-20,-20,20,-20,29,-9,35,-5,34,6,-34,6)
+poly('#271735',-26,-9,-18,-19,18,-19,26,-9)
+poly('#714169',-23,-11,-17,-18,17,-18,22,-11)
+for(let i=0;i<3;i++)rect(-20+i,-12-i*2,40-2*i,1,'#321931')
+for(let side of [-1,1]){rect(side*31-4,-12,8,3,red);rect(side*28-1,-10,2,3,dark)}
+rect(-20,-21,40,1,'#ffad78');rect(-33,-8,66,2,'#351331');rect(-35,-9,70,2,'#ff714e')
+rect(-34,-5,68,8,'#681539');rect(-32,-4,64,6,dark)
+g.shadowColor='#ff2346';g.shadowBlur=keys.s?18:7
+for(let a of [-30,11]){rect(a,-3,19,4,keys.s?'#fff9b4':'#ff2147');rect(a,-3,19,1,'#ffa377');for(let i=1;i<4;i++)rect(a+i*5-1,-3,1,4,'#9d123a')}
+g.shadowBlur=0;rect(-34,3,68,2,red);rect(-31,5,62,3,'#8f153b');rect(-8,2,16,6,dark);rect(-6,3,12,4,'#ffda88');rect(-4,4,8,2,dark)
+for(let a of [-25,20]){rect(a,7,6,3,'#88718e');rect(a+1,8,4,2,dark)}
+g.restore()}
+let cooldown=0, inputs=new Map(),buttons=[...document.querySelectorAll('[data-k]')]
+function sync(){
+ keys={}
+ for(let k of inputs.values())keys[k]=true
+ for(let b of buttons)b.classList.toggle('on',!!keys[b.dataset.k])
+}
+function press(id,k){
+ if(mode!=='run')return
+ inputs.set(id,k);sync()
+ if(k==='b'&&cooldown<=0&&!keys.s){boost=2.5;cooldown=8}
+}
+function release(id){inputs.delete(id);sync()}
+function setMode(m){
+inputs.clear();sync()
+mode=m;keys={};let active=m==='run',ready=m==='ready'
+for(let id of ['drive','pause'])$(id).hidden=!active
+for(let id of ['hud','line','reset'])$(id).hidden=ready
+$('title').hidden=!ready;$('go').hidden=active;$('tips').hidden=active
+$('tips').textContent=innerWidth<600||navigator.maxTouchPoints?'HOLD GAS · STEER WITH ARROWS · TAP BOOST':'← → STEER     ↑ GAS     ↓ BRAKE     SPACE BOOST     P PAUSE'
+$('start').textContent=ready?'START RUN  ▶︎':m==='pause'?'RESUME  ▶︎':'RACE AGAIN  ↻'
+$('message').textContent=m==='pause'?'PAUSED':m==='end'?'FINISH  '+clock(t):''
+document.querySelectorAll('.on').forEach(b=>b.classList.remove('on'))
+}
+function restart(){dist=v=x=steer=t=boost=hit=cooldown=0;setMode('run')}
+$('start').onclick=()=>mode==='pause'?setMode('run'):restart()
+$('reset').onclick=restart
+$('pause').onclick=()=>setMode('pause')
+$('sound').onclick=()=>{
+if(!ac){ac=new AudioContext();osc=ac.createOscillator();gain=ac.createGain();osc.type='triangle';gain.gain.value=0;osc.connect(gain).connect(ac.destination);osc.start()}
+ac.resume();muted=!muted;$('wave').setAttribute('d',muted?'M16 9L22 15M22 9L16 15':'M16 8Q20 12 16 16M19 5Q26 12 19 19')}
+onkeydown=e=>{
+ let k=({ArrowLeft:'a',ArrowRight:'d',ArrowDown:'s',ArrowUp:'w',' ':'b'})[e.key]||e.key.toLowerCase()
+ if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault()
+ if(e.repeat)return
+ if((e.key===' '||k==='enter')&&mode!=='run'){e.preventDefault();$('start').click();return}
+ if(k==='p'||k==='escape'){if(mode==='run')setMode('pause');else if(mode==='pause')setMode('run');return}
+ if(k==='r'){restart();return}
+ if(['a','d','w','s','b'].includes(k))press(e.code,k)
+}
+onkeyup=e=>release(e.code)
+onblur=()=>{if(mode==='run')setMode('pause')}
+for(let b of buttons){
+ b.oncontextmenu=e=>e.preventDefault()
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(e.pointerId,b.dataset.k)}
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>release(e.pointerId)
+}
+function step(dt){
+if(!t&&!keys.w&&boost<=0)return
+t+=dt;boost-=dt;hit-=dt;cooldown=Math.max(0,cooldown-dt)
+if(keys.s)boost=0
+let target=keys.s?0:boost>0?88:keys.w?65:0
+v+=Math.max(-dt*(keys.s?44:v>65?16:6),Math.min(target-v,dt*(boost>0?48:18)))
+if(v<0)v=0
+let ds=v*dt;dist+=ds
+steer+=((+!!keys.d- +!!keys.a)-steer)*dt*9
+x+=steer*dt*Math.min(v*.65,12)-(slope(dist)-slope(dist-ds))*v*.34
+if(Math.abs(x)>4.14){x=Math.sign(x)*4.13;v=Math.max(Math.min(v,26),v-42*dt);hit=.18}
+if(!keys.s&&v>0&&dist%200>100&&dist%200<113&&Math.abs(x-pad(dist))<1.35)boost=2.3
+if(dist>=6000){dist=6000;if(!record||t<record){record=t;try{localStorage.monkcar=t}catch{}score()}setMode('end')}
+}
+let last=performance.now()
+function frame(now){
+let dt=Math.min(.5,(now-last)/1000);last=now
+if(mode==='run'){
+while(dt>0&&mode==='run'){let n=Math.min(dt,.01);step(n);dt-=n}
+$('time').textContent=clock(t);$('speed').textContent=Math.round(v*3.6);$('km').textContent=(dist/1000).toFixed(2)+' / 6';$('bar').style.width=dist/60+'%'
+$('charge').style.width=(100-cooldown*12.5)+'%'
+$('wait').textContent=cooldown>0?Math.ceil(cooldown)+'s':'SPACE'
+if(mode==='run')$('message').textContent=!v?'HOLD GAS':hit>0?'EDGE!':boost>0?'BOOST':t<1?'GO!':''
+}
+if(ac){osc.frequency.value=46+v*1.7;gain.gain.setTargetAtTime(!muted&&mode==='run'?.06:0,ac.currentTime,.03)}
+scene();requestAnimationFrame(frame)}
+setMode('ready');requestAnimationFrame(frame)
+</script></html>
