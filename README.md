@@ -21,7 +21,6 @@ Your best time is saved in the browser you used to play.
 Run locally
 Download the game’s HTML file from this repository and open it in a browser. The game uses HTML Canvas, CSS, and JavaScript and requires no installation.
 
-Built by SemiTransis.](https://semitransis.github.io/MONKcar
 🏁 MONKcar — Sunset Run
 Race the clock on a 6 km coastal highway at sunset. Take the bends cleanly, line up with the turquoise boost strips, and see how many seconds you can shave off your best time.
 Start a run
@@ -38,7 +37,6 @@ Slow down	Brake	<kbd>↓</kbd> or <kbd>S</kbd>
 Boost	Boost	<kbd>Space</kbd>
 Pause or resume	Pause / Resume	<kbd>P</kbd> or <kbd>Esc</kbd>
 Restart	↻	<kbd>R</kbd>
-
 
 [!TIP]
 Boost as you exit a bend. Straighten the car first so you can use all 2.5 seconds of extra speed. Boost recharges in 8 seconds. Watch the bar under the button to see when it’s ready again.
