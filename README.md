@@ -1,4 +1,4 @@
-🏁 Play MONKcar
+https://semitransis.github.io/MONKcar
 Sunset Run is a 6 km time trial along a coastal highway. Take the bends cleanly, aim for the turquoise boost strips, and try to beat your best time.
 Start a run
 Select Start Run, then hold Gas to accelerate. On a phone, keep one thumb on Gas and use the other to steer. The timer starts when you first use Gas or Boost.
